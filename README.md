@@ -33,7 +33,7 @@ MasteryHarness uses AI agents to plan and teach lessons from your current unders
 - **Themes.** Pick a dark or light theme (Catppuccin, Gruvbox, Ivory, Pastel and more) in Settings → Appearance, or import your own; the plan map follows the theme. See [themes](docs/themes.md).
 - **Copy formulas as TeX.** Copy any rendered KaTeX formula back out as TeX source.
 - **Answer fields.** Cmd+Enter submits; Enter inserts a newline.
-- **Packaging and fixes.** The packaged server ships pi-ai's OAuth flow modules, the researcher gets a wrap-up turn when it spends every turn on tools, and literal `\n` in questions and one-line code fences renders correctly.
+- **Packaging and fixes.** The packaged server ships pi-ai's OAuth flow modules, and literal `\n` in questions and one-line code fences renders correctly.
 - **A new app icon.** The M graph mark, redrawn as vector for the macOS Liquid Glass icon, the Windows and Linux icons, and the sidebar.
 
 Everything else behaves as in upstream. See the [commit history](https://github.com/wangdepin/MasteryHarness/commits/main) for the exact changes.
@@ -72,7 +72,7 @@ What you are taught accumulates in a knowledge graph of propositions and reasoni
 - To quote exactly, the teacher looks passages up in the material itself (`material_search`, `material_read`); math-heavy PDF pages can be read visually.
 - Material added mid-lesson is announced to the teacher once, so it can adjust the plan. Removing an item takes effect from the next turn.
 
-The agent can also research questions in the background, create visual explanations, show your own images in the lesson and mark them up with arrows and labels, and build interactive demonstrations.
+The agent can also research questions in the background, create visual explanations, show your own images in the lesson and mark them up with arrows and labels (including figures it crops straight out of your PDFs, such as lecture slides), and build interactive demonstrations.
 
 ![Knowledge graph](docs/assets/knowledge-graph.png)
 

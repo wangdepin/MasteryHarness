@@ -1,53 +1,41 @@
 /**
- * The sidebar's session groups (pin / archive, 2026-10). Pure: the poll
- * snapshot, the search query and the kind filter in; the visible groups and
- * the keyboard-walk order out.
+ * The sidebar's session groups (pin / archive, 2026-10; folders, 2026-11).
+ * Pure: the poll snapshot, the search query and the kind filter in; which
+ * sessions each part of the list shows out.
  *
- *   no query   Pinned (ignores the kind filter), the main list, and the
- *              Archived group — whose rows only join the walk while it is open.
- *   query      one ranked list over everything the kind filter lets through,
- *              archived sessions included (their rows carry an Archived label).
+ *   no query   Pinned (ignores the kind filter), the folder tree's sessions
+ *              (neither pinned nor archived), and the Archived group.
+ *   query      every session goes to the tree, pinned and archived included:
+ *              the tree ranks the matches, and archived rows carry a label.
+ *
+ * The tree applies the kind filter itself (buildSessionTree's `include`),
+ * since the filter also decides which folders show.
  */
-import { fuzzyScore } from "@/src/core";
 import type { ChatListItem, ChatState } from "@/src/core";
 
 export type SessionKindFilter = "teach" | "all" | "practice";
 
 export interface SessionGroups {
 	pinned: ChatListItem[];
-	main: ChatListItem[];
+	/** The sessions the folder tree is built from, before its kind filter. */
+	tree: ChatListItem[];
 	archived: ChatListItem[];
-	/** A query is active: the groups collapse into `main`, ranked by match. */
+	/** A query is active: every session is in `tree`. */
 	searching: boolean;
-	/** The visible rows in on-screen order — what ↑/↓/Enter walk. */
-	walk: ChatListItem[];
 }
 
 const kindOf = (c: ChatListItem) => c.kind ?? "teach";
 
-export function groupSessions(
-	chats: readonly ChatListItem[],
-	query: string,
-	kindFilter: SessionKindFilter,
-	archivedOpen: boolean,
-): SessionGroups {
-	const q = query.trim();
+export function groupSessions(chats: readonly ChatListItem[], query: string, kindFilter: SessionKindFilter): SessionGroups {
+	if (query.trim()) return { pinned: [], tree: [...chats], archived: [], searching: true };
+
 	const byKind = (c: ChatListItem) => kindFilter === "all" || kindOf(c) === kindFilter;
-
-	if (q) {
-		const ranked = chats
-			.filter(byKind)
-			.map((c) => ({ c, score: fuzzyScore(q, c.title) }))
-			.filter((r): r is { c: ChatListItem; score: number } => r.score !== null)
-			.sort((a, b) => b.score - a.score)
-			.map((r) => r.c);
-		return { pinned: [], main: ranked, archived: [], searching: true, walk: ranked };
-	}
-
-	const pinned = chats.filter((c) => c.pinnedAt && !c.archivedAt);
-	const archived = chats.filter((c) => c.archivedAt).filter(byKind);
-	const main = chats.filter((c) => !c.pinnedAt && !c.archivedAt).filter(byKind);
-	return { pinned, main, archived, searching: false, walk: [...pinned, ...main, ...(archivedOpen ? archived : [])] };
+	return {
+		pinned: chats.filter((c) => c.pinnedAt && !c.archivedAt),
+		tree: chats.filter((c) => !c.pinnedAt && !c.archivedAt),
+		archived: chats.filter((c) => c.archivedAt).filter(byKind),
+		searching: false,
+	};
 }
 
 /** A chat after a move to `state`, as the server will store it — for the

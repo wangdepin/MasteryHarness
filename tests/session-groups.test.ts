@@ -1,8 +1,8 @@
 /**
- * The sidebar's pin / archive grouping (2026-10): pure, so every rule is
- * pinned here without rendering — Pinned ignores the kind filter, archived
- * sessions leave the main list and join the walk only while their group is
- * open, a query searches everything (archived included), and the optimistic
+ * The sidebar's pin / archive grouping (2026-10; folders, 2026-11): pure, so
+ * every rule is pinned here without rendering — Pinned ignores the kind
+ * filter, pinned and archived sessions stay out of the folder tree, a query
+ * hands every session (archived included) to the tree, and the optimistic
  * state patch matches what the server stores.
  */
 import assert from "node:assert/strict";
@@ -41,56 +41,45 @@ const chats = [
 ];
 
 describe("groupSessions — no query", () => {
-	it("splits into pinned, main and archived, keeping the snapshot order inside each", () => {
-		const g = groupSessions(chats, "", "all", false);
+	it("splits into pinned, the tree's sessions and archived, keeping the snapshot order inside each", () => {
+		const g = groupSessions(chats, "", "all");
 		assert.deepEqual(ids(g.pinned), ["alpha", "beta"]);
-		assert.deepEqual(ids(g.main), ["gamma", "delta"]);
+		assert.deepEqual(ids(g.tree), ["gamma", "delta"]);
 		assert.deepEqual(ids(g.archived), ["epsilon", "zeta"]);
 		assert.equal(g.searching, false);
 	});
 
-	it("Pinned ignores the kind filter; main and archived obey it", () => {
-		const g = groupSessions(chats, "", "teach", false);
+	it("Pinned ignores the kind filter; archived obeys it, and the tree filters its own sessions", () => {
+		const g = groupSessions(chats, "", "teach");
 		assert.deepEqual(ids(g.pinned), ["alpha", "beta"], "the practice pin stays visible under Teaching");
-		assert.deepEqual(ids(g.main), ["gamma"]);
+		assert.deepEqual(ids(g.tree), ["gamma", "delta"], "the tree needs every session to know which folders are occupied");
 		assert.deepEqual(ids(g.archived), ["epsilon"]);
 	});
 
-	it("the keyboard walk is pinned, then main, and archived only while the group is open", () => {
-		assert.deepEqual(ids(groupSessions(chats, "", "all", false).walk), ["alpha", "beta", "gamma", "delta"]);
-		assert.deepEqual(ids(groupSessions(chats, "", "all", true).walk), ["alpha", "beta", "gamma", "delta", "epsilon", "zeta"]);
-	});
-
 	it("a record carrying both timestamps counts as archived, never twice", () => {
-		const g = groupSessions([item("both", { pinnedAt: PIN, archivedAt: PIN })], "", "all", true);
+		const g = groupSessions([item("both", { pinnedAt: PIN, archivedAt: PIN })], "", "all");
 		assert.deepEqual(ids(g.pinned), []);
+		assert.deepEqual(ids(g.tree), []);
 		assert.deepEqual(ids(g.archived), ["both"]);
 	});
 
 	it("no sessions at all gives empty groups", () => {
-		const g = groupSessions([], "", "all", true);
-		assert.deepEqual([g.pinned, g.main, g.archived, g.walk], [[], [], [], []]);
+		const g = groupSessions([], "", "all");
+		assert.deepEqual([g.pinned, g.tree, g.archived], [[], [], []]);
 	});
 });
 
 describe("groupSessions — with a query", () => {
-	it("searches pinned, main and archived together, as one ranked list", () => {
-		const g = groupSessions(chats, "l", "all", false);
+	it("hands pinned, unpinned and archived sessions to the tree together", () => {
+		const g = groupSessions(chats, "l", "practice");
 		assert.equal(g.searching, true);
 		assert.deepEqual(g.pinned, []);
 		assert.deepEqual(g.archived, []);
-		assert.ok(ids(g.main).includes("epsilon"), "an archived session is a search result");
-		assert.ok(ids(g.main).includes("alpha"), "so is a pinned one");
-		assert.deepEqual(g.walk, g.main);
+		assert.deepEqual(ids(g.tree), ids(chats), "the tree scores and filters them");
 	});
 
-	it("still honours the kind filter", () => {
-		const g = groupSessions(chats, "a", "practice", false);
-		assert.ok(ids(g.main).every((id) => ["beta", "delta", "zeta"].includes(id)));
-	});
-
-	it("a query nothing matches leaves nothing", () => {
-		assert.deepEqual(groupSessions(chats, "qqqq", "all", true).walk, []);
+	it("a query of spaces is no query", () => {
+		assert.equal(groupSessions(chats, "   ", "all").searching, false);
 	});
 });
 
